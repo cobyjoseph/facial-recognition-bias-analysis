@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FACIAL RECOGNITION BIAS // Analysis by Avery Leonard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&family=Space+Mono:wght@400;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --neon-pink: #ff00ff;
+            --neon-cyan: #00ffff;
+            --neon-yellow: #ffff00;
+            --neon-green: #00ff00;
+            --dark-purple: #1a0a2e;
+            --deep-blue: #0d0221;
+            --grid-color: rgba(255, 0, 255, 0.1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: linear-gradient(180deg, #0d0221 0%, #1a0a2e 50%, #2d1b4e 100%);
+            color: #fff;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Retro Grid Background */
+        .grid-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(var(--grid-color) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: gridMove 20s linear infinite;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        @keyframes gridMove {
+            0% { transform: perspective(500px) rotateX(60deg) translateY(0); }
+            100% { transform: perspective(500px) rotateX(60deg) translateY(50px); }
+        }
+
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15),
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* Header */
+        header {
+            text-align: center;
+            padding: 3rem 0;
+            border-bottom: 2px solid var(--neon-pink);
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .glitch-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3.5rem;
+            font-weight: 900;
+            text-transform: uppercase;
+            color: #fff;
+            text-shadow:
+                0 0 10px var(--neon-pink),
+                0 0 20px var(--neon-pink),
+                0 0 40px var(--neon-pink),
+                0 0 80px var(--neon-pink);
+            animation: flicker 3s infinite;
+            letter-spacing: 0.1em;
+        }
+
+        @keyframes flicker {
+            0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+                text-shadow:
+                    0 0 10px var(--neon-pink),
+                    0 0 20px var(--neon-pink),
+                    0 0 40px var(--neon-pink),
+                    0 0 80px var(--neon-pink);
+            }
+            20%, 24%, 55% {
+                text-shadow: none;
+            }
+        }
+
+        .subtitle {
+            font-family: 'VT323', monospace;
+            font-size: 1.8rem;
+            color: var(--neon-cyan);
+            margin-top: 1rem;
+            text-shadow: 0 0 10px var(--neon-cyan);
+        }
+
+        /* Author Card */
+        .author-card {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+            background: linear-gradient(135deg, rgba(255, 0, 255, 0.1), rgba(0, 255, 255, 0.1));
+            border: 2px solid var(--neon-cyan);
+            border-radius: 10px;
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow:
+                0 0 20px rgba(0, 255, 255, 0.3),
+                inset 0 0 20px rgba(0, 255, 255, 0.1);
+        }
+
+        .author-avatar {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            border: 3px solid var(--neon-pink);
+            box-shadow: 0 0 30px var(--neon-pink);
+            background: linear-gradient(135deg, var(--neon-pink), var(--neon-cyan));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            color: #fff;
+            text-shadow: 0 0 10px #fff;
+        }
+
+        .author-info h2 {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8rem;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 10px var(--neon-yellow);
+            margin-bottom: 0.5rem;
+        }
+
+        .author-info p {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            color: var(--neon-cyan);
+        }
+
+        .author-bluf {
+            background: rgba(0, 0, 0, 0.5);
+            border-left: 4px solid var(--neon-green);
+            padding: 1.5rem;
+            margin-top: 1rem;
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin: 3rem 0;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 0, 255, 0.15), rgba(0, 0, 0, 0.5));
+            border: 2px solid var(--neon-pink);
+            border-radius: 10px;
+            padding: 1.5rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px rgba(255, 0, 255, 0.2);
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0 30px rgba(255, 0, 255, 0.5);
+        }
+
+        .stat-number {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 3rem;
+            font-weight: 900;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 20px var(--neon-cyan);
+        }
+
+        .stat-label {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            color: var(--neon-pink);
+            margin-top: 0.5rem;
+        }
+
+        /* Section Headers */
+        .section-header {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2rem;
+            color: var(--neon-yellow);
+            text-shadow: 0 0 15px var(--neon-yellow);
+            margin: 3rem 0 1.5rem;
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--neon-yellow);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .section-header::before {
+            content: '//';
+            color: var(--neon-pink);
+        }
+
+        /* Charts */
+        .chart-container {
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid var(--neon-cyan);
+            border-radius: 10px;
+            padding: 2rem;
+            margin: 2rem 0;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+        }
+
+        .chart-title {
+            font-family: 'VT323', monospace;
+            font-size: 1.5rem;
+            color: var(--neon-green);
+            text-align: center;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        .chart-wrapper {
+            position: relative;
+            height: 400px;
+        }
+
+        /* Timeline */
+        .timeline {
+            position: relative;
+            margin: 2rem 0;
+            padding-left: 30px;
+        }
+
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: linear-gradient(180deg, var(--neon-pink), var(--neon-cyan));
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        .timeline-item {
+            position: relative;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--neon-pink);
+            border-radius: 8px;
+            margin-left: 20px;
+        }
+
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -28px;
+            top: 1.5rem;
+            width: 16px;
+            height: 16px;
+            background: var(--neon-cyan);
+            border-radius: 50%;
+            box-shadow: 0 0 15px var(--neon-cyan);
+        }
+
+        .timeline-year {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.2rem;
+            color: var(--neon-yellow);
+            margin-bottom: 0.5rem;
+        }
+
+        .timeline-name {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.1rem;
+            color: var(--neon-pink);
+            margin-bottom: 0.3rem;
+        }
+
+        .timeline-desc {
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            color: #ccc;
+        }
+
+        /* Data Table */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 2rem 0;
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px solid var(--neon-cyan);
+        }
+
+        .data-table th {
+            background: linear-gradient(135deg, rgba(255, 0, 255, 0.3), rgba(0, 255, 255, 0.2));
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-yellow);
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 2px solid var(--neon-pink);
+        }
+
+        .data-table td {
+            font-family: 'VT323', monospace;
+            font-size: 1.2rem;
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 0, 255, 0.2);
+        }
+
+        .data-table tr:hover {
+            background: rgba(0, 255, 255, 0.1);
+        }
+
+        /* Warning Box */
+        .warning-box {
+            background: linear-gradient(135deg, rgba(255, 0, 0, 0.2), rgba(255, 100, 0, 0.1));
+            border: 2px solid #ff4444;
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.3);
+        }
+
+        .warning-box h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: #ff4444;
+            font-size: 1.3rem;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .warning-box p {
+            font-family: 'Space Mono', monospace;
+            line-height: 1.6;
+        }
+
+        /* Footer */
+        footer {
+            text-align: center;
+            padding: 3rem 0;
+            margin-top: 4rem;
+            border-top: 2px solid var(--neon-pink);
+        }
+
+        footer p {
+            font-family: 'VT323', monospace;
+            font-size: 1.3rem;
+            color: var(--neon-cyan);
+        }
+
+        .source-link {
+            color: var(--neon-yellow);
+            text-decoration: none;
+            transition: all 0.3s ease;
+        }
+
+        .source-link:hover {
+            text-shadow: 0 0 10px var(--neon-yellow);
+        }
+
+        /* Two column charts */
+        .charts-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .glitch-title { font-size: 2rem; }
+            .author-card { flex-direction: column; text-align: center; }
+            .charts-row { grid-template-columns: 1fr; }
+            .chart-wrapper { height: 300px; }
+        }
+
+        /* Blinking cursor */
+        .cursor {
+            animation: blink 1s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0; }
+        }
+
+        /* Policy recommendation */
+        .policy-box {
+            background: linear-gradient(135deg, rgba(0, 255, 0, 0.1), rgba(0, 255, 255, 0.1));
+            border: 2px solid var(--neon-green);
+            border-radius: 10px;
+            padding: 2rem;
+            margin: 2rem 0;
+        }
+
+        .policy-box h3 {
+            font-family: 'Orbitron', sans-serif;
+            color: var(--neon-green);
+            font-size: 1.5rem;
+            margin-bottom: 1rem;
+            text-shadow: 0 0 10px var(--neon-green);
+        }
+
+        .policy-box ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .policy-box li {
+            font-family: 'Space Mono', monospace;
+            padding: 0.8rem 0;
+            padding-left: 2rem;
+            position: relative;
+            border-bottom: 1px solid rgba(0, 255, 0, 0.2);
+        }
+
+        .policy-box li::before {
+            content: '>';
+            position: absolute;
+            left: 0;
+            color: var(--neon-green);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-bg"></div>
+    <div class="scanlines"></div>
+
+    <div class="container">
+        <header>
+            <h1 class="glitch-title">FACIAL RECOGNITION BIAS</h1>
+            <p class="subtitle">// ALGORITHMIC DISCRIMINATION IN BORDER SECURITY //<span class="cursor">_</span></p>
+        </header>
+
+        <div class="author-card">
+            <div class="author-avatar">AL</div>
+            <div class="author-info">
+                <h2>AVERY LEONARD</h2>
+                <p>Georgetown Security Studies Program // Spring 2026</p>
+                <p>SEST-5734-02 AI & National Security</p>
+                <div class="author-bluf">
+                    <strong style="color: var(--neon-yellow);">POLICY RECOMMENDATION:</strong><br><br>
+                    U.S. Customs and Border Protection (CBP) should mandate that all future contracts for facial recognition technology include rigorous third-party auditing and the submission of demographic differential data to minimize misidentifications and systemic bias.
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-number">100x</div>
+                <div class="stat-label">HIGHER FALSE POSITIVE RATE</div>
+                <p style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;">For some African faces vs. Caucasian baseline</p>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">43x</div>
+                <div class="stat-label">ERROR DISPARITY</div>
+                <p style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;">Dark-skinned women vs. light-skinned men</p>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">7+</div>
+                <div class="stat-label">WRONGFUL ARRESTS</div>
+                <p style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;">Confirmed cases (6 of 7 were Black)</p>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number">193M+</div>
+                <div class="stat-label">TRAVELERS PROCESSED</div>
+                <p style="font-size: 0.9rem; margin-top: 0.5rem; color: #aaa;">By CBP facial recognition systems</p>
+            </div>
+        </div>
+
+        <h2 class="section-header">THE DISPARITY PROBLEM</h2>
+
+        <div class="charts-row">
+            <div class="chart-container">
+                <h3 class="chart-title">ERROR RATES BY DEMOGRAPHIC (MIT Gender Shades Study)</h3>
+                <div class="chart-wrapper">
+                    <canvas id="genderShadesChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <h3 class="chart-title">FALSE POSITIVE RATE MULTIPLIER vs. WHITE MALES (NIST)</h3>
+                <div class="chart-wrapper">
+                    <canvas id="nistMultiplierChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            <h3>&#9888; CRITICAL FINDING</h3>
+            <p>NIST tested <strong>189 algorithms</strong> from <strong>99 developers</strong> using <strong>18 million images</strong> of <strong>8 million people</strong>. The study found that many algorithms exhibited demographic differentials between demographic groups that were "undetectable and easily measurable" &mdash; with false positive rates for some demographics up to <strong>100 times higher</strong> than for others.</p>
+        </div>
+
+        <h2 class="section-header">CBP CLAIMS vs. REALITY</h2>
+
+        <div class="chart-container">
+            <h3 class="chart-title">CLAIMED ACCURACY vs. INDEPENDENT TESTING</h3>
+            <div class="chart-wrapper">
+                <canvas id="cbpComparisonChart"></canvas>
+            </div>
+        </div>
+
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>METRIC</th>
+                    <th>CBP CLAIM</th>
+                    <th>INDEPENDENT FINDING</th>
+                    <th>SOURCE</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Entry Match Rate</td>
+                    <td style="color: var(--neon-green);">99.4%</td>
+                    <td style="color: var(--neon-cyan);">Not independently verified</td>
+                    <td>CBP Statement</td>
+                </tr>
+                <tr>
+                    <td>Exit Match Rate</td>
+                    <td style="color: var(--neon-green);">98.1%</td>
+                    <td style="color: var(--neon-yellow);">>90% (GAO)</td>
+                    <td>GAO-20-568</td>
+                </tr>
+                <tr>
+                    <td>Land Border Photo Capture</td>
+                    <td style="color: var(--neon-green);">—</td>
+                    <td style="color: var(--neon-pink);">76% of occupants</td>
+                    <td>DHS OIG</td>
+                </tr>
+                <tr>
+                    <td>Black Traveler Success Rate</td>
+                    <td style="color: var(--neon-green);">—</td>
+                    <td style="color: var(--neon-yellow);">98% (lowest group)</td>
+                    <td>DHS 2024</td>
+                </tr>
+                <tr>
+                    <td>Airlines Audited</td>
+                    <td style="color: var(--neon-green);">20+ partners</td>
+                    <td style="color: var(--neon-pink);">1 audited (as of 2020)</td>
+                    <td>GAO Report</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <h2 class="section-header">WRONGFUL ARRESTS TIMELINE</h2>
+
+        <div class="timeline">
+            <div class="timeline-item">
+                <div class="timeline-year">2019</div>
+                <div class="timeline-name">NIJEER PARKS</div>
+                <div class="timeline-desc">Woodbridge, NJ — Arrested for crime committed 30 miles away. Spent 10 days in jail, paid ~$5,000 in legal fees. Case dismissed.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-year">2020</div>
+                <div class="timeline-name">ROBERT WILLIAMS</div>
+                <div class="timeline-desc">Detroit, MI — First publicly reported FR wrongful arrest. Held 30 hours, arrested in front of his family. Received $300,000 settlement.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-year">2022</div>
+                <div class="timeline-name">RANDALL REID</div>
+                <div class="timeline-desc">Georgia (arrested for Louisiana crime) — Had never been to Louisiana. Held 6 days. Released only after mole and weight discrepancies noted.</div>
+            </div>
+            <div class="timeline-item">
+                <div class="timeline-year">2023</div>
+                <div class="timeline-name">PORCHA WOODRUFF</div>
+                <div class="timeline-desc">Detroit, MI — First woman wrongfully arrested via FR. Was 8 months pregnant at the time. Held 11 hours. Experienced contractions while in custody.</div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            <h3>&#9888; PATTERN DETECTED</h3>
+            <p>Of the <strong>7+ confirmed wrongful arrests</strong> due to facial recognition misidentification, <strong>6 of 7 victims were Black</strong>. This directly mirrors the demographic disparities identified in the NIST and MIT studies.</p>
+        </div>
+
+        <h2 class="section-header">AMAZON REKOGNITION TEST (ACLU 2018)</h2>
+
+        <div class="chart-container">
+            <h3 class="chart-title">FALSE MATCHES AMONG MEMBERS OF CONGRESS</h3>
+            <div class="chart-wrapper">
+                <canvas id="acluChart"></canvas>
+            </div>
+        </div>
+
+        <p style="text-align: center; font-family: 'VT323', monospace; font-size: 1.3rem; color: var(--neon-yellow); margin: 2rem 0;">
+            People of color made up <strong>20%</strong> of Congress but <strong>39%</strong> of false matches — <strong>nearly 2x overrepresented</strong>
+        </p>
+
+        <h2 class="section-header">POLICY RECOMMENDATION</h2>
+
+        <div class="policy-box">
+            <h3>PROPOSED SOLUTION</h3>
+            <ul>
+                <li>Mandate <strong>rigorous third-party auditing</strong> for all CBP facial recognition contracts</li>
+                <li>Require vendors to submit <strong>demographic differential data</strong> as part of the procurement process</li>
+                <li>Establish <strong>minimum accuracy thresholds</strong> across all demographic groups (not just overall accuracy)</li>
+                <li>Implement <strong>regular public reporting</strong> of system performance by demographic category</li>
+                <li>Create <strong>independent oversight mechanism</strong> with authority to suspend deployments that fail equity standards</li>
+            </ul>
+        </div>
+
+        <div class="author-bluf" style="background: rgba(0, 255, 255, 0.1); border-left-color: var(--neon-cyan);">
+            <strong style="color: var(--neon-cyan);">EXPECTED OUTCOMES:</strong><br><br>
+            Implementing these auditing requirements will ensure higher operational integrity, reduce the risk of civil liberties litigation, and strengthen public trust in CBP's technological oversight.
+        </div>
+
+        <footer>
+            <p>DATA SOURCES: NIST FRVT 2019 // MIT Gender Shades 2018 // GAO-20-568 // DHS OIG // ACLU</p>
+            <p style="margin-top: 1rem;">
+                <a href="https://nvlpubs.nist.gov/nistpubs/ir/2019/NIST.IR.8280.pdf" class="source-link" target="_blank">[NIST Report]</a> &nbsp;
+                <a href="https://proceedings.mlr.press/v81/buolamwini18a/buolamwini18a.pdf" class="source-link" target="_blank">[Gender Shades]</a> &nbsp;
+                <a href="https://www.gao.gov/products/gao-20-568" class="source-link" target="_blank">[GAO Report]</a>
+            </p>
+            <p style="margin-top: 2rem; color: var(--neon-pink);">
+                GENERATED 2026 // GEORGETOWN SEST-5734-02<span class="cursor">_</span>
+            </p>
+        </footer>
+    </div>
+
+    <script>
+        // Color palette
+        const neonPink = '#ff00ff';
+        const neonCyan = '#00ffff';
+        const neonYellow = '#ffff00';
+        const neonGreen = '#00ff00';
+        const neonOrange = '#ff8800';
+
+        // Chart.js global settings
+        Chart.defaults.color = '#ffffff';
+        Chart.defaults.font.family = "'Space Mono', monospace";
+
+        // Gender Shades Chart
+        const genderShadesCtx = document.getElementById('genderShadesChart').getContext('2d');
+        new Chart(genderShadesCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Light-Skinned Males', 'Light-Skinned Females', 'Dark-Skinned Males', 'Dark-Skinned Females'],
+                datasets: [{
+                    label: 'Error Rate (%)',
+                    data: [0.8, 6.0, 12.0, 34.7],
+                    backgroundColor: [
+                        neonGreen,
+                        neonCyan,
+                        neonYellow,
+                        neonPink
+                    ],
+                    borderColor: [
+                        neonGreen,
+                        neonCyan,
+                        neonYellow,
+                        neonPink
+                    ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 40,
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        ticks: {
+                            callback: function(value) { return value + '%'; }
+                        }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // NIST Multiplier Chart
+        const nistCtx = document.getElementById('nistMultiplierChart').getContext('2d');
+        new Chart(nistCtx, {
+            type: 'bar',
+            data: {
+                labels: ['White Males\n(Baseline)', 'Black Males', 'Black Females', 'Asian Faces', 'American Indian', 'E/W African'],
+                datasets: [{
+                    label: 'False Positive Rate Multiplier',
+                    data: [1, 2.5, 10, 55, 75, 100],
+                    backgroundColor: [
+                        neonGreen,
+                        neonCyan,
+                        neonYellow,
+                        neonOrange,
+                        neonPink,
+                        '#ff0044'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        max: 110,
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        ticks: {
+                            callback: function(value) { return value + 'x'; }
+                        }
+                    },
+                    y: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // CBP Comparison Chart
+        const cbpCtx = document.getElementById('cbpComparisonChart').getContext('2d');
+        new Chart(cbpCtx, {
+            type: 'bar',
+            data: {
+                labels: ['Entry Match Rate', 'Exit Match Rate', 'Land Border Photo Capture', 'Usable Biometric Images'],
+                datasets: [
+                    {
+                        label: 'CBP Claimed',
+                        data: [99.4, 98.1, null, null],
+                        backgroundColor: neonGreen,
+                        borderWidth: 0
+                    },
+                    {
+                        label: 'Independent Testing',
+                        data: [null, 90, 76, 81],
+                        backgroundColor: neonPink,
+                        borderWidth: 0
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: { font: { size: 14 } }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100,
+                        grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                        ticks: {
+                            callback: function(value) { return value + '%'; }
+                        }
+                    },
+                    x: {
+                        grid: { display: false }
+                    }
+                }
+            }
+        });
+
+        // ACLU Chart
+        const acluCtx = document.getElementById('acluChart').getContext('2d');
+        new Chart(acluCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Non-POC False Matches', 'POC False Matches', 'Correct Matches'],
+                datasets: [{
+                    data: [17, 11, 507],
+                    backgroundColor: [
+                        neonCyan,
+                        neonPink,
+                        'rgba(255, 255, 255, 0.2)'
+                    ],
+                    borderColor: '#1a0a2e',
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { font: { size: 14 }, padding: 20 }
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
